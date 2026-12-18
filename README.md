@@ -1,11 +1,34 @@
 # NoAltTap
-A Windows music overlay for YouTube Music, YouTube, Spotify, and Apple Music.
-## Download
-Download the latest Windows app from [Releases](https://github.com/1220yoochan-collab/NoAltTap/releases/latest). No Python installation is required.
-## Features
-- Always-on-top player overlay with browser playback controls.
-- Use the minus and plus buttons to resize the interface; the selected size is saved.
-- Automatic updates: the app checks for a stable release, verifies its SHA-256 checksum, and applies it after the app closes.
-- Login sessions use a dedicated Chrome profile.
+
+A Windows music control overlay for YouTube Music, YouTube, Spotify, and Apple Music.
+
+## Version 1.2.4
+
+- Fixed the Chrome DevTools WebSocket connection used by playback controls and track metadata; it now uses Python's standard library instead of a missing third-party package.
+- The shared browser bridge supports YouTube Music, YouTube, Spotify, and Apple Music.
+- The app keeps its own Chrome profile. Sign in once in that profile; Chrome can reuse the saved session on later launches. No password is stored by NoAltTap.
+- Playlist discovery and media-session elapsed-time fallback remain enabled.
+- Connection and sign-in indicators show green for confirmed success and red when unavailable or disconnected; yellow is reserved for an in-progress check.
+- Native player apps receive Windows media-key controls where the app supports them. Track title and duration are currently read from connected browser tabs. Windows reserves native-app session metadata for packaged apps with the `globalMediaControl` capability; this portable EXE does not request that capability.
+
+## Download and run
+
+Download `NoAltTap.exe` from the [latest GitHub release](https://github.com/1220yoochan-collab/NoAltTap/releases/latest) and run it. Python is not required.
+
 ## Controls
-Alt+N once toggles play/pause, twice skips to the next track, and three times goes to the previous track. Chrome must be installed.
+
+- Choose YouTube Music, YouTube, Spotify, or Apple Music from the service row.
+- Click **로그인** to open that service in the app's controlled Chrome profile. The status changes between checking, logged in, and not logged in based on the service page.
+- Use play/pause, previous/next, seeking, volume, and the playlist drawer from the overlay.
+- The horizontal player bar reads the active browser tab's track title, artist, album art, elapsed time, and total length.
+- Use `−` and `+` to resize the pixel-style overlay. The current percentage is shown and saved.
+- `Alt+N`: once toggles playback, twice skips to the next track, three times goes to the previous track.
+- Only one NoAltTap app instance runs at a time. Chrome requests are serialized so the 0.9-second status polling cannot flood the debugging connection.
+
+## Browser connection
+
+NoAltTap opens a dedicated Chrome profile so Google, Spotify, and Apple sign-in can use their normal browser flows. Chrome's automatically assigned local debugging port is read from its profile and reused after app restarts. If an older Chrome process has the original profile locked without debugging enabled, NoAltTap starts an isolated controlled profile instead; sign in once in that profile. Chrome keeps that profile's session cookies, so later launches can reuse the login while the session remains valid. NoAltTap does not save passwords or copy cookies from your normal Chrome profile. The horizontal player bar reads track and time metadata from the connected service tab.
+
+## Automatic updates
+
+NoAltTap checks the public GitHub releases feed when it starts. It verifies the downloaded EXE against the release's SHA-256 asset and applies the update after the app closes. Start the same shortcut again to use the update.
