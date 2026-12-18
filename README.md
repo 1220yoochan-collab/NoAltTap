@@ -2,7 +2,7 @@
 
 A Windows music control overlay for YouTube Music, YouTube, Spotify, and Apple Music.
 
-## Version 1.2.6
+## Version 1.2.7
 
 - Fixed the Chrome DevTools WebSocket connection used by playback controls and track metadata; it now uses Python's standard library instead of a missing third-party package.
 - The shared browser bridge supports YouTube Music, YouTube, Spotify, and Apple Music.
@@ -12,8 +12,8 @@ A Windows music control overlay for YouTube Music, YouTube, Spotify, and Apple M
 - Native player apps receive Windows media-key controls where the app supports them. Track title and duration are currently read from connected browser tabs. Windows reserves native-app session metadata for packaged apps with the `globalMediaControl` capability; this portable EXE does not request that capability.
 - Previous/next track controls use visible, enabled player buttons before falling back to Windows media keys. Alt+N multi-tap recognition allows 800 ms between taps.
 - Album artwork now falls back to visible service-specific cover images when the browser media session does not provide artwork.
-- Replaced the size slider with a draggable bottom-right resize grip. The window dimensions are saved and restored on the next launch.
-- Added a light tarot-card theme with soft gray surfaces, pale yellow-gold trim, and subtle celestial decoration.
+- Replaced the size slider with a bottom-right handle that directly resizes the frameless window as you drag. The window dimensions are saved and restored on the next launch.
+- Redesigned the overlay with an editorial album-cover look: warm pale-gray paper tones, strong black typography, restrained controls, and the exact NoAltTap wordmark.
 
 ## Download and run
 
