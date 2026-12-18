@@ -53,13 +53,13 @@ from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QSlider, QSystemTrayIcon, QMenu, QFrame, QDialog,
-    QListWidget, QListWidgetItem
+    QListWidget, QListWidgetItem, QSizeGrip
 )
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage
 
 APP_NAME = "NoAltTap"
-APP_VERSION = "1.2.5"
+APP_VERSION = "1.2.6"
 # Set to the public GitHub repository that hosts NoAltTap releases.
 UPDATE_REPO = "1220yoochan-collab/NoAltTap"
 CHROME_UA = (
@@ -323,8 +323,8 @@ class ServiceSelectDialog(QDialog):
         self.setWindowTitle(f"{APP_NAME} - 서비스 선택")
         self.setFixedSize(340, 315)
         self.setStyleSheet("""
-            QDialog { background: #1e2024; color: #f5f5f7; }
-            QLabel { color: #f5f5f7; }
+            QDialog { background: #eeede7; color: #514959; border: 1px solid #e2d187; }
+            QLabel { color: #514959; }
         """)
 
         layout = QVBoxLayout(self)
@@ -334,7 +334,7 @@ class ServiceSelectDialog(QDialog):
         header = QLabel("사용할 서비스를 선택하세요")
         header.setStyleSheet("font-size: 14px; font-weight: 700;")
         sub = QLabel("나중에 오버레이 우클릭 또는 트레이에서 언제든 변경할 수 있습니다.")
-        sub.setStyleSheet("font-size: 11px; color: #9ca3af;")
+        sub.setStyleSheet("font-size: 11px; color: #827a87;")
         sub.setWordWrap(True)
         layout.addWidget(header)
         layout.addWidget(sub)
@@ -344,16 +344,17 @@ class ServiceSelectDialog(QDialog):
             btn = QPushButton(f"●  {info['name']}")
             btn.setStyleSheet(f"""
                 QPushButton {{
-                    background: #282b30;
-                    color: #f5f5f7;
-                    border-left: 4px solid {info['color']};
+                    background: #f6f5ef;
+                    color: #514959;
+                    border: 1px solid #d9c985;
+                    border-left: 4px solid #d9c36c;
                     border-radius: 8px;
                     padding: 11px 14px;
                     font-size: 13px;
                     font-weight: bold;
                     text-align: left;
                 }}
-                QPushButton:hover {{ background: #34383f; }}
+                QPushButton:hover {{ background: #f8efc9; }}
             """)
             btn.clicked.connect(lambda checked=False, k=key: self.choose(k))
             layout.addWidget(btn)
@@ -830,16 +831,20 @@ class Overlay(QWidget):
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
-        self.base_height = 126
-        self.expanded_height = 322
+        self.base_height = 148
+        self.expanded_height = 342
         self.base_width = 1000
-        self._ui_scale = 1.0
-        try:
-            self._ui_scale = min(1.4, max(0.85, float(load_config().get("ui_scale", 1.0))))
-        except (TypeError, ValueError):
-            self._ui_scale = 1.0
         self._drawer_open = False
-        self.resize(self.base_width, self.base_height)
+        size_config = load_config()
+        self.setMinimumSize(880, 132)
+        self.resize(
+            max(880, int(size_config.get("window_width", self.base_width))),
+            max(132, int(size_config.get("window_height", self.base_height)))
+        )
+        self._size_save_timer = QTimer(self)
+        self._size_save_timer.setSingleShot(True)
+        self._size_save_timer.setInterval(400)
+        self._size_save_timer.timeout.connect(self.persist_window_size)
 
         self._drag_pos = None
         self._duration = 0.0
@@ -858,110 +863,83 @@ class Overlay(QWidget):
 
         self.network = QNetworkAccessManager(self)
 
-        self.icon_play = make_svg_icon("play", 16, "#18191c")
-        self.icon_pause = make_svg_icon("pause", 16, "#18191c")
-        self.pix_vol_on = make_svg_pixmap("vol_on", 15, "#d1d5db")
-        self.pix_vol_mute = make_svg_pixmap("vol_mute", 15, "#9ca3af")
-        self.pix_default_art = make_svg_pixmap("music_note", 30, "#9ca3af")
+        self.icon_play = make_svg_icon("play", 16, "#514959")
+        self.icon_pause = make_svg_icon("pause", 16, "#514959")
+        self.pix_vol_on = make_svg_pixmap("vol_on", 15, "#5c5363")
+        self.pix_vol_mute = make_svg_pixmap("vol_mute", 15, "#817887")
+        self.pix_default_art = make_svg_pixmap("music_note", 30, "#bca95f")
 
         self.setStyleSheet("""
             QWidget#panel {
-                background: #191a1d;
-                border: 1px solid #34363b;
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #f5f4ef, stop:0.55 #ecebe5, stop:1 #f2f0e8);
+                border: 2px solid #e7d792;
                 border-radius: 12px;
-                color: #f5f5f7;
+                color: #514959;
             }
-            QLabel { color: #f5f5f7; background: transparent; font-family: 'Segoe UI', sans-serif; }
+            QLabel { color: #514959; background: transparent; font-family: 'Georgia', 'Segoe UI', serif; }
             QPushButton#topBtn {
-                background: #292b30;
-                border: 1px solid #42454b;
+                background: #f4f2e9;
+                border: 1px solid #d9c985;
                 border-radius: 5px;
-                color: #e5e7eb;
+                color: #514959;
                 padding: 2px 6px;
             }
-            QPushButton#topBtn:hover {
-                background: #3b3d43;
-            }
-            QPushButton#topBtn[active="true"] {
-                background: rgba(255, 255, 255, 38);
-            }
+            QPushButton#topBtn:hover { background: #f8efc9; }
+            QPushButton#topBtn[active="true"] { background: #ede2b9; }
             QPushButton#ctrlBtn {
-                background: #292b30;
-                border: 1px solid #42454b;
+                background: #f4f2e9;
+                border: 1px solid #d9c985;
                 border-radius: 16px;
             }
-            QPushButton#ctrlBtn:hover {
-                background: #41434a;
-            }
+            QPushButton#ctrlBtn:hover { background: #f8efc9; }
             QPushButton#mainPlay {
-                background: #e5e7eb;
-                color: #111318;
-                border: 1px solid #e5e7eb;
+                background: #f0df9f;
+                color: #514959;
+                border: 1px solid #d9c371;
                 border-radius: 18px;
             }
-            QPushButton#mainPlay:hover { background: #ffffff; }
+            QPushButton#mainPlay:hover { background: #f7eab9; }
             QPushButton#svcBtn {
-                background: transparent;
-                color: #c3c6cc;
-                border: 1px solid #34363b;
+                background: #f1f0ea;
+                color: #625969;
+                border: 1px solid #d7cfad;
                 border-radius: 5px;
                 padding: 3px 6px;
-                font-family: 'Segoe UI', sans-serif;
+                font-family: 'Georgia', 'Segoe UI', serif;
                 font-size: 10px;
                 font-weight: 700;
             }
             QPushButton#svcBtn[active="true"] {
-                background: #393b40;
-                color: #ffffff;
-                border-color: #666970;
+                background: #f4e7b2;
+                color: #4e4556;
+                border-color: #d7bd67;
             }
             QPushButton#subBtn {
-                background: #292b30;
-                color: #d1d5db;
-                border: 1px solid #42454b;
+                background: #f4f2e9;
+                color: #514959;
+                border: 1px solid #d9c985;
                 border-radius: 5px;
                 padding: 4px 8px;
                 font-size: 11px;
             }
-            QPushButton#subBtn:hover {
-                background: #41434a;
-                color: #ffffff;
-            }
+            QPushButton#subBtn:hover { background: #f8efc9; color: #423a4a; }
             QListWidget#playlistList {
-                background: #202125;
-                border: 1px solid #42454b;
+                background: #f6f5ef;
+                border: 1px solid #d9c985;
                 border-radius: 5px;
-                color: #e5e7eb;
+                color: #514959;
                 font-size: 12px;
                 padding: 4px;
                 outline: none;
             }
-            QListWidget#playlistList::item {
-                padding: 7px 10px;
-                border-radius: 0px;
-            }
-            QListWidget#playlistList::item:hover {
-                background: #34363b;
-            }
-            QListWidget#playlistList::item:selected {
-                background: #50535a;
-                color: #ffffff;
-            }
-            QSlider::groove:horizontal {
-                height: 4px;
-                background: #34363b;
-                border-radius: 2px;
-            }
-            QSlider::sub-page:horizontal {
-                background: #d5d7dc;
-                border-radius: 2px;
-            }
+            QListWidget#playlistList::item { padding: 7px 10px; border-radius: 0px; }
+            QListWidget#playlistList::item:hover { background: #f0ecd9; }
+            QListWidget#playlistList::item:selected { background: #f2e5b5; color: #433b4c; }
+            QSlider::groove:horizontal { height: 4px; background: #d5d0d7; border-radius: 2px; }
+            QSlider::sub-page:horizontal { background: #d9c36c; border-radius: 2px; }
             QSlider::handle:horizontal {
-                width: 11px;
-                height: 11px;
-                margin: -4px 0;
-                border-radius: 5px;
-                background: #f3f4f6;
+                width: 11px; height: 11px; margin: -4px 0; border-radius: 5px;
+                background: #f5e8b4; border: 1px solid #c5ab59;
             }
         """)
 
@@ -977,11 +955,11 @@ class Overlay(QWidget):
         layout.setSpacing(3)
 
         self.title = QLabel("브라우저 음악")
-        self.title.setStyleSheet("font-size: 15px; font-weight: 700; color: #ffffff;")
+        self.title.setStyleSheet("font-size: 15px; font-weight: 700; color: #51465d;")
         self.artist = QLabel("브라우저 또는 음악 앱에서 재생하세요")
-        self.artist.setStyleSheet("font-size: 12px; color: #c5cad5;")
-        self.hint = QLabel("Alt+N: 재생/정지 · 0.8초 안에 두 번: 다음 · 세 번: 이전")
-        self.hint.setStyleSheet("font-size: 10px; color: #8e949e; margin-top: 1px;")
+        self.artist.setStyleSheet("font-size: 12px; color: #716a75;")
+        self.hint = QLabel("✦ 0.8초 안에 Alt+N 두 번: 다음 · 세 번: 이전 ✦")
+        self.hint.setStyleSheet("font-size: 10px; color: #9b8952; margin-top: 1px;")
         self.browser.chrome.signals.error.connect(self.show_bridge_error)
         self.browser.chrome.signals.recovered.connect(self.clear_bridge_error)
         self.browser.chrome.signals.connection.connect(self.set_connection_status)
@@ -993,7 +971,7 @@ class Overlay(QWidget):
         self.pl_btn = QPushButton()
         self.pl_btn.setObjectName("topBtn")
         self.pl_btn.setFixedSize(26, 26)
-        self.pl_btn.setIcon(make_svg_icon("playlist", 15, "#b0b5bd"))
+        self.pl_btn.setIcon(make_svg_icon("playlist", 15, "#665d6c"))
         self.pl_btn.setIconSize(QSize(15, 15))
         self.pl_btn.setToolTip("내 플레이리스트 목록 열기/닫기")
         self.pl_btn.clicked.connect(self.toggle_playlist_drawer)
@@ -1009,7 +987,7 @@ class Overlay(QWidget):
         self.open_btn = QPushButton()
         self.open_btn.setObjectName("topBtn")
         self.open_btn.setFixedSize(26, 26)
-        self.open_btn.setIcon(make_svg_icon("open_ext", 14, "#b0b5bd"))
+        self.open_btn.setIcon(make_svg_icon("open_ext", 14, "#665d6c"))
         self.open_btn.setIconSize(QSize(14, 14))
         self.open_btn.setToolTip("브라우저 창 열기")
         self.open_btn.clicked.connect(self.show_browser)
@@ -1017,13 +995,16 @@ class Overlay(QWidget):
         self.close_btn = QPushButton()
         self.close_btn.setObjectName("topBtn")
         self.close_btn.setFixedSize(26, 26)
-        self.close_btn.setIcon(make_svg_icon("close", 14, "#b0b5bd"))
+        self.close_btn.setIcon(make_svg_icon("close", 14, "#665d6c"))
         self.close_btn.setIconSize(QSize(14, 14))
         self.close_btn.setToolTip("오버레이 숨기기")
         self.close_btn.clicked.connect(self.hide)
 
         service_row = QHBoxLayout()
         service_row.setSpacing(5)
+        self.brand_mark = QLabel("✧  NOALTAP  ✧")
+        self.brand_mark.setStyleSheet("color: #a18b44; font: bold 11px 'Georgia'; letter-spacing: 1px;")
+        service_row.addWidget(self.brand_mark)
         self.service_buttons = {}
         service_labels = {
             "ytmusic": "YT MUSIC",
@@ -1040,6 +1021,10 @@ class Overlay(QWidget):
             button.clicked.connect(lambda checked=False, value=key: self.on_request_change_service(value))
             self.service_buttons[key] = button
             service_row.addWidget(button)
+        self.celestial_mark = QLabel("☾  ✦  ☼  ✦  ☽")
+        self.celestial_mark.setStyleSheet("color: #c4ad59; font: 13px 'Georgia'; padding: 0 7px;")
+        self.celestial_mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        service_row.addWidget(self.celestial_mark)
         self.connection_status = QLabel("■ Chrome 연결 안 됨")
         self.connection_status.setStyleSheet("color: #f17c84; font-size: 10px; font-weight: 700;")
         service_row.addStretch()
@@ -1058,7 +1043,7 @@ class Overlay(QWidget):
         self.prev_btn = QPushButton()
         self.prev_btn.setObjectName("ctrlBtn")
         self.prev_btn.setFixedSize(32, 32)
-        self.prev_btn.setIcon(make_svg_icon("prev", 15, "#e5e7eb"))
+        self.prev_btn.setIcon(make_svg_icon("prev", 15, "#5b5363"))
         self.prev_btn.setIconSize(QSize(15, 15))
         self.prev_btn.clicked.connect(self.prev_track)
 
@@ -1072,7 +1057,7 @@ class Overlay(QWidget):
         self.next_btn = QPushButton()
         self.next_btn.setObjectName("ctrlBtn")
         self.next_btn.setFixedSize(32, 32)
-        self.next_btn.setIcon(make_svg_icon("next", 15, "#e5e7eb"))
+        self.next_btn.setIcon(make_svg_icon("next", 15, "#5b5363"))
         self.next_btn.setIconSize(QSize(15, 15))
         self.next_btn.clicked.connect(self.next_track)
         controls.addWidget(self.prev_btn)
@@ -1083,9 +1068,9 @@ class Overlay(QWidget):
         time_info = QHBoxLayout()
         time_info.setSpacing(2)
         self.elapsed = QLabel("0:00")
-        self.elapsed.setStyleSheet("font-size: 11px; color: #e5e7eb;")
+        self.elapsed.setStyleSheet("font-size: 11px; color: #514959;")
         self.total = QLabel("/ 0:00")
-        self.total.setStyleSheet("font-size: 10px; color: #9ca3af;")
+        self.total.setStyleSheet("font-size: 10px; color: #827a87;")
         time_info.addWidget(self.elapsed)
         time_info.addWidget(self.total)
         player_row.addLayout(time_info)
@@ -1093,8 +1078,8 @@ class Overlay(QWidget):
         self.art = QLabel()
         self.art.setFixedSize(52, 52)
         self.art.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.art.setStyleSheet("background: #282a2e; border: 1px solid #45474d; border-radius: 5px;")
-        self.art.setPixmap(make_svg_pixmap("music_note", 26, "#bdb3ff"))
+        self.art.setStyleSheet("background: #eeece4; border: 2px solid #dfcd80; border-radius: 5px;")
+        self.art.setPixmap(make_svg_pixmap("music_note", 26, "#bca95f"))
         player_row.addWidget(self.art)
 
         info = QVBoxLayout()
@@ -1126,23 +1111,18 @@ class Overlay(QWidget):
         vol_box.addWidget(self.vol_icon)
         vol_box.addWidget(self.volume_slider)
 
-        self.size_slider = QSlider(Qt.Orientation.Horizontal)
-        self.size_slider.setRange(85, 140)
-        self.size_slider.setValue(round(self._ui_scale * 100))
-        self.size_slider.setFixedWidth(76)
-        self.size_slider.setToolTip("드래그해서 UI 크기 조절 (85–140%)")
-        self.size_slider.valueChanged.connect(lambda value: self.apply_ui_scale(value / 100, persist=False))
-        self.size_slider.sliderReleased.connect(self.persist_ui_scale)
-        self.scale_label = QLabel("100%")
-        self.scale_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.scale_label.setFixedWidth(36)
-        self.scale_label.setStyleSheet("color: #c5cad5; font-size: 10px; font-weight: 700;")
-        vol_box.addSpacing(2)
-        vol_box.addWidget(self.size_slider)
-        vol_box.addWidget(self.scale_label)
         player_row.addLayout(vol_box)
         layout.addLayout(player_row)
         layout.addWidget(self.progress)
+
+        resize_row = QHBoxLayout()
+        resize_row.setContentsMargins(0, 0, 1, 0)
+        resize_row.addStretch()
+        self.resize_grip = QSizeGrip(self)
+        self.resize_grip.setToolTip("드래그해서 창 크기 조절")
+        self.resize_grip.setStyleSheet("background: transparent;")
+        resize_row.addWidget(self.resize_grip, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom)
+        layout.addLayout(resize_row)
 
         self.drawer = QWidget()
         drawer_layout = QVBoxLayout(self.drawer)
@@ -1151,7 +1131,7 @@ class Overlay(QWidget):
 
         drawer_header = QHBoxLayout()
         self.pl_header_label = QLabel("내 플레이리스트 (클릭 시 재생)")
-        self.pl_header_label.setStyleSheet("font-size: 11px; font-weight: 600; color: #9ca3af;")
+        self.pl_header_label.setStyleSheet("font-size: 11px; font-weight: 600; color: #827a87;")
 
         self.go_lib_btn = QPushButton("보관함 이동")
         self.go_lib_btn.setObjectName("subBtn")
@@ -1160,7 +1140,7 @@ class Overlay(QWidget):
 
         self.scan_btn = QPushButton("새로고침")
         self.scan_btn.setObjectName("subBtn")
-        self.scan_btn.setIcon(make_svg_icon("refresh", 12, "#d1d5db"))
+        self.scan_btn.setIcon(make_svg_icon("refresh", 12, "#665d6c"))
         self.scan_btn.setIconSize(QSize(12, 12))
         self.scan_btn.clicked.connect(self.fetch_playlists)
 
@@ -1186,66 +1166,18 @@ class Overlay(QWidget):
         QShortcut(QKeySequence("Space"), self, activated=self.toggle_play)
         QShortcut(QKeySequence("Ctrl+Left"), self, activated=self.prev_track)
         QShortcut(QKeySequence("Ctrl+Right"), self, activated=self.next_track)
-        self.apply_ui_scale(self._ui_scale, persist=False)
         self.reset_ui_state()
 
-    def persist_ui_scale(self):
+    def persist_window_size(self):
         config = load_config()
-        config["ui_scale"] = self._ui_scale
+        config["window_width"] = self.width()
+        config["window_height"] = self.height()
         save_config(config)
 
-    def apply_ui_scale(self, scale, persist=False):
-        self._ui_scale = min(1.4, max(0.85, round(float(scale), 2)))
-        s = self._ui_scale
-        px = lambda value: max(1, round(value * s))
-        self._panel_layout.setContentsMargins(px(16), px(14), px(16), px(12))
-        self._panel_layout.setSpacing(px(8))
-        self.art.setFixedSize(px(52), px(52))
-        self.art.setPixmap(make_rounded_pixmap(self._art_source, px(52), px(5)) if self._art_source else make_svg_pixmap("music_note", px(26), "#c5cad5"))
-        self.title.setStyleSheet(f"font-size: {px(15)}px; font-weight: 700; color: #ffffff;")
-        self.artist.setStyleSheet(f"font-size: {px(12)}px; color: #aeb2ba;")
-        self.hint.setStyleSheet(f"font-size: {px(10)}px; color: #858991; margin-top: {px(1)}px;")
-        self.elapsed.setStyleSheet(f"font-size: {px(11)}px; color: #e5e7eb;")
-        self.total.setStyleSheet(f"font-size: {px(10)}px; color: #9da5b8;")
-        self.pl_header_label.setStyleSheet(f"font-size: {px(11)}px; font-weight: 600; color: #aab0c2;")
-        self.pl_btn.setFixedSize(px(26), px(26))
-        self.pl_btn.setIconSize(QSize(px(15), px(15)))
-        self.login_btn.setFixedHeight(px(26))
-        self.login_status.setStyleSheet(f"color: #f17c84; font-size: {px(10)}px; font-weight: 700;")
-        for button in self.service_buttons.values():
-            button.setFixedHeight(px(29))
-            button.setFixedWidth(px(92))
-            button.setStyleSheet(f"font-size: {px(10)}px;")
-        self.connection_status.setStyleSheet(f"color: #f17c84; font-size: {px(10)}px; font-weight: 700;")
-        self.open_btn.setFixedSize(px(26), px(26))
-        self.open_btn.setIconSize(QSize(px(14), px(14)))
-        self.close_btn.setFixedSize(px(26), px(26))
-        self.close_btn.setIconSize(QSize(px(14), px(14)))
-        self.prev_btn.setFixedSize(px(32), px(32))
-        self.prev_btn.setIconSize(QSize(px(15), px(15)))
-        self.play_btn.setFixedSize(px(48), px(30))
-        self.play_btn.setIconSize(QSize(px(16), px(16)))
-        self.next_btn.setFixedSize(px(32), px(32))
-        self.next_btn.setIconSize(QSize(px(15), px(15)))
-        self.volume_slider.setFixedWidth(px(94))
-        self.vol_icon.setFixedSize(px(16), px(16))
-        self.vol_icon.setPixmap(make_svg_pixmap("vol_mute" if self.volume_slider.value() == 0 else "vol_on", px(15), "#c5cad5"))
-        self.size_slider.setFixedWidth(px(76))
-        self.size_slider.blockSignals(True)
-        self.size_slider.setValue(round(s * 100))
-        self.size_slider.blockSignals(False)
-        self.scale_label.setFixedWidth(px(36))
-        self.scale_label.setStyleSheet(f"color: #c5cad5; font-size: {px(10)}px; font-weight: 700;")
-        self.pl_header_label.setMinimumHeight(px(18))
-        self.go_lib_btn.setStyleSheet(f"font-size: {px(11)}px; padding: {px(4)}px {px(8)}px;")
-        self.scan_btn.setStyleSheet(f"font-size: {px(11)}px; padding: {px(4)}px {px(8)}px;")
-        self.playlist_list.setFixedHeight(px(148))
-        self.resize(px(self.base_width), px(self.expanded_height if self._drawer_open else self.base_height))
-        percent = round(s * 100)
-        self.scale_label.setText(f"{percent}%")
-        self.size_slider.setToolTip(f"드래그해서 UI 크기 조절 (현재 {percent}%)")
-        if persist:
-            self.persist_ui_scale()
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "_size_save_timer"):
+            self._size_save_timer.start()
 
     def toggle_playlist_drawer(self):
         self._drawer_open = not self._drawer_open
@@ -1255,11 +1187,11 @@ class Overlay(QWidget):
 
         if self._drawer_open:
             self.drawer.show()
-            self.resize(round(self.base_width * self._ui_scale), round(self.expanded_height * self._ui_scale))
+            self.resize(self.width(), self.height() + (self.expanded_height - self.base_height))
             self.fetch_playlists()
         else:
             self.drawer.hide()
-            self.resize(round(self.base_width * self._ui_scale), round(self.base_height * self._ui_scale))
+            self.resize(self.width(), max(self.minimumHeight(), self.height() - (self.expanded_height - self.base_height)))
 
     def go_to_library_and_scan(self):
         self.playlist_list.clear()
@@ -1388,7 +1320,7 @@ class Overlay(QWidget):
         self._last_img_url = ""
         self._last_track_key = ""
         self._art_source = None
-        self.art.setPixmap(make_svg_pixmap("music_note", round(30 * self._ui_scale), "#bdb3ff"))
+        self.art.setPixmap(make_svg_pixmap("music_note", 30, "#d6b86d"))
         svc_name = SERVICES.get(self.browser.service_key, SERVICES["ytmusic"])["name"]
         self.title.setText(svc_name)
         self.login_btn.setVisible(True)
@@ -1441,7 +1373,7 @@ class Overlay(QWidget):
     def set_connection_status(self, connected, message):
         color = "#f3ca6b" if "중" in message else ("#39f2a2" if connected else "#f17c84")
         self.connection_status.setText(f"■ {message}")
-        self.connection_status.setStyleSheet(f"color: {color}; font-size: {round(10 * self._ui_scale)}px; font-weight: 700;")
+        self.connection_status.setStyleSheet(f"color: {color}; font-size: 10px; font-weight: 700;")
 
     def set_login_status(self, logged_in, checking=False):
         if logged_in is True:
@@ -1453,7 +1385,7 @@ class Overlay(QWidget):
         else:
             text, color = "■ 로그인 확인 불가", "#f17c84"
         self.login_status.setText(text)
-        self.login_status.setStyleSheet(f"color: {color}; font-size: {round(10 * self._ui_scale)}px; font-weight: 700;")
+        self.login_status.setStyleSheet(f"color: {color}; font-size: 10px; font-weight: 700;")
 
     @Slot(str)
     def show_bridge_error(self, message):
@@ -1682,7 +1614,7 @@ class Overlay(QWidget):
             if not image_url.startswith("http"):
                 self._last_img_url = ""
                 self._art_source = None
-                self.art.setPixmap(make_svg_pixmap("music_note", round(30 * self._ui_scale), "#bdb3ff"))
+                self.art.setPixmap(make_svg_pixmap("music_note", 30, "#d6b86d"))
 
         try:
             current = float(data.get("current") or 0)
@@ -1726,7 +1658,7 @@ class Overlay(QWidget):
         pix.loadFromData(reply.readAll())
         if not pix.isNull():
             self._art_source = pix
-            self.art.setPixmap(make_rounded_pixmap(pix, self.art.width(), round(5 * self._ui_scale)))
+            self.art.setPixmap(make_rounded_pixmap(pix, self.art.width(), 5))
         reply.deleteLater()
 
     def start_seek(self):
@@ -1765,20 +1697,20 @@ class Overlay(QWidget):
         menu = QMenu(self)
         menu_style = """
             QMenu {
-                background-color: #26282d;
-                color: #f3f4f6;
-                border: 1px solid #3f434a;
-                border-radius: 10px;
+                background-color: #f4f2e9;
+                color: #514959;
+                border: 1px solid #d9c985;
+                border-radius: 8px;
                 padding: 6px;
             }
             QMenu::item {
                 padding: 7px 24px 7px 14px;
-                border-radius: 6px;
+                border-radius: 4px;
             }
-            QMenu::item:selected { background-color: #383c44; }
+            QMenu::item:selected { background-color: #f1e8c6; }
             QMenu::separator {
                 height: 1px;
-                background: #3a3d45;
+                background: #ded5b7;
                 margin: 4px 8px;
             }
         """
@@ -1843,7 +1775,7 @@ class App:
 
         self.tray = QSystemTrayIcon(self.app)
         self.tray.setToolTip(APP_NAME)
-        self.tray.setIcon(make_svg_icon("music_note", 32, "#ffffff"))
+        self.tray.setIcon(make_svg_icon("music_note", 32, "#c4ad59"))
 
         menu = QMenu()
         menu.addAction("브라우저 열기", self.browser.open_service_window)
