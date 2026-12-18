@@ -59,7 +59,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage
 
 APP_NAME = "NoAltTap"
-APP_VERSION = "1.2.4"
+APP_VERSION = "1.2.5"
 # Set to the public GitHub repository that hosts NoAltTap releases.
 UPDATE_REPO = "1220yoochan-collab/NoAltTap"
 CHROME_UA = (
@@ -845,6 +845,7 @@ class Overlay(QWidget):
         self._duration = 0.0
         self._seeking = False
         self._last_img_url = ""
+        self._last_track_key = ""
         self._art_source = None
         self._click_through = False
         self._is_paused = True
@@ -852,7 +853,7 @@ class Overlay(QWidget):
         self._tap_count = 0
         self._tap_timer = QTimer(self)
         self._tap_timer.setSingleShot(True)
-        self._tap_timer.setInterval(450)
+        self._tap_timer.setInterval(800)
         self._tap_timer.timeout.connect(self._execute_tap_action)
 
         self.network = QNetworkAccessManager(self)
@@ -891,17 +892,6 @@ class Overlay(QWidget):
             }
             QPushButton#ctrlBtn:hover {
                 background: #41434a;
-            }
-            QPushButton#sizeBtn {
-                background: #292b30;
-                color: #f3f4f6;
-                border: 1px solid #42454b;
-                border-radius: 5px;
-                font-weight: 700;
-            }
-            QPushButton#sizeBtn:hover {
-                background: #44464d;
-                color: #ffffff;
             }
             QPushButton#mainPlay {
                 background: #e5e7eb;
@@ -990,12 +980,12 @@ class Overlay(QWidget):
         self.title.setStyleSheet("font-size: 15px; font-weight: 700; color: #ffffff;")
         self.artist = QLabel("브라우저 또는 음악 앱에서 재생하세요")
         self.artist.setStyleSheet("font-size: 12px; color: #c5cad5;")
-        self.hint = QLabel("Alt+N: 재생/정지 · 두 번: 다음 · 세 번: 이전")
+        self.hint = QLabel("Alt+N: 재생/정지 · 0.8초 안에 두 번: 다음 · 세 번: 이전")
         self.hint.setStyleSheet("font-size: 10px; color: #8e949e; margin-top: 1px;")
         self.browser.chrome.signals.error.connect(self.show_bridge_error)
         self.browser.chrome.signals.recovered.connect(self.clear_bridge_error)
         self.browser.chrome.signals.connection.connect(self.set_connection_status)
-        self._default_hint = "Alt+N: 재생/정지 · 두 번: 다음 · 세 번: 이전"
+        self._default_hint = "Alt+N: 재생/정지 · 0.8초 안에 두 번: 다음 · 세 번: 이전"
         self._hint_timer = QTimer(self)
         self._hint_timer.setSingleShot(True)
         self._hint_timer.timeout.connect(self.restore_hint)
@@ -1136,22 +1126,20 @@ class Overlay(QWidget):
         vol_box.addWidget(self.vol_icon)
         vol_box.addWidget(self.volume_slider)
 
-        self.size_down_btn = QPushButton("−")
-        self.size_down_btn.setObjectName("sizeBtn")
-        self.size_down_btn.setToolTip("UI 크기 줄이기")
-        self.size_down_btn.clicked.connect(lambda: self.change_ui_scale(-0.1))
-        self.size_up_btn = QPushButton("+")
-        self.size_up_btn.setObjectName("sizeBtn")
-        self.size_up_btn.setToolTip("UI 크기 키우기")
-        self.size_up_btn.clicked.connect(lambda: self.change_ui_scale(0.1))
+        self.size_slider = QSlider(Qt.Orientation.Horizontal)
+        self.size_slider.setRange(85, 140)
+        self.size_slider.setValue(round(self._ui_scale * 100))
+        self.size_slider.setFixedWidth(76)
+        self.size_slider.setToolTip("드래그해서 UI 크기 조절 (85–140%)")
+        self.size_slider.valueChanged.connect(lambda value: self.apply_ui_scale(value / 100, persist=False))
+        self.size_slider.sliderReleased.connect(self.persist_ui_scale)
         self.scale_label = QLabel("100%")
         self.scale_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.scale_label.setFixedWidth(36)
         self.scale_label.setStyleSheet("color: #c5cad5; font-size: 10px; font-weight: 700;")
         vol_box.addSpacing(2)
-        vol_box.addWidget(self.size_down_btn)
+        vol_box.addWidget(self.size_slider)
         vol_box.addWidget(self.scale_label)
-        vol_box.addWidget(self.size_up_btn)
         player_row.addLayout(vol_box)
         layout.addLayout(player_row)
         layout.addWidget(self.progress)
@@ -1201,8 +1189,10 @@ class Overlay(QWidget):
         self.apply_ui_scale(self._ui_scale, persist=False)
         self.reset_ui_state()
 
-    def change_ui_scale(self, delta):
-        self.apply_ui_scale(self._ui_scale + delta, persist=True)
+    def persist_ui_scale(self):
+        config = load_config()
+        config["ui_scale"] = self._ui_scale
+        save_config(config)
 
     def apply_ui_scale(self, scale, persist=False):
         self._ui_scale = min(1.4, max(0.85, round(float(scale), 2)))
@@ -1240,8 +1230,10 @@ class Overlay(QWidget):
         self.volume_slider.setFixedWidth(px(94))
         self.vol_icon.setFixedSize(px(16), px(16))
         self.vol_icon.setPixmap(make_svg_pixmap("vol_mute" if self.volume_slider.value() == 0 else "vol_on", px(15), "#c5cad5"))
-        self.size_down_btn.setFixedSize(px(22), px(22))
-        self.size_up_btn.setFixedSize(px(22), px(22))
+        self.size_slider.setFixedWidth(px(76))
+        self.size_slider.blockSignals(True)
+        self.size_slider.setValue(round(s * 100))
+        self.size_slider.blockSignals(False)
         self.scale_label.setFixedWidth(px(36))
         self.scale_label.setStyleSheet(f"color: #c5cad5; font-size: {px(10)}px; font-weight: 700;")
         self.pl_header_label.setMinimumHeight(px(18))
@@ -1251,12 +1243,9 @@ class Overlay(QWidget):
         self.resize(px(self.base_width), px(self.expanded_height if self._drawer_open else self.base_height))
         percent = round(s * 100)
         self.scale_label.setText(f"{percent}%")
-        self.size_down_btn.setToolTip(f"UI 크기 줄이기 (현재 {percent}%)")
-        self.size_up_btn.setToolTip(f"UI 크기 키우기 (현재 {percent}%)")
+        self.size_slider.setToolTip(f"드래그해서 UI 크기 조절 (현재 {percent}%)")
         if persist:
-            config = load_config()
-            config["ui_scale"] = s
-            save_config(config)
+            self.persist_ui_scale()
 
     def toggle_playlist_drawer(self):
         self._drawer_open = not self._drawer_open
@@ -1397,6 +1386,7 @@ class Overlay(QWidget):
 
     def reset_ui_state(self):
         self._last_img_url = ""
+        self._last_track_key = ""
         self._art_source = None
         self.art.setPixmap(make_svg_pixmap("music_note", round(30 * self._ui_scale), "#bdb3ff"))
         svc_name = SERVICES.get(self.browser.service_key, SERVICES["ytmusic"])["name"]
@@ -1508,11 +1498,18 @@ class Overlay(QWidget):
     def next_track(self):
         self.run_js("""
             (() => {
-              const btn = document.querySelector('#next-button') ||
-                          document.querySelector('.ytp-next-button') ||
-                          document.querySelector('[data-testid="control-button-skip-forward"]') ||
-                          document.querySelector('[data-testid="next-button"], [data-testid="skip-forward-button"]') ||
-                          document.querySelector('button[aria-label*="다음"], button[aria-label*="Next" i]');
+              const selectors = [
+                'ytmusic-player-bar #next-button', '#next-button',
+                'ytmusic-player-bar button[aria-label*="다음"], ytmusic-player-bar button[aria-label*="Next" i]',
+                '#movie_player .ytp-next-button',
+                'button[data-testid="control-button-skip-forward"]',
+                'button[data-testid="next-button"], button[data-testid="skip-forward-button"]',
+                '.web-chrome-playback-lcd button[aria-label="Next"], button[aria-label="다음 곡"], button[aria-label="Next"]'
+              ];
+              const visible = el => !!el && !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+              const btn = [...new Set(selectors.flatMap(s => Array.from(document.querySelectorAll(s))))]
+                .find(el => visible(el) && !el.disabled && el.getAttribute('aria-disabled') !== 'true' &&
+                            getComputedStyle(el).pointerEvents !== 'none');
               if (btn) { btn.click(); return true; }
               return false;
             })()
@@ -1521,11 +1518,18 @@ class Overlay(QWidget):
     def prev_track(self):
         self.run_js("""
             (() => {
-              const btn = document.querySelector('#previous-button') ||
-                          document.querySelector('.ytp-prev-button') ||
-                          document.querySelector('[data-testid="control-button-skip-back"]') ||
-                          document.querySelector('[data-testid="previous-button"], [data-testid="skip-back-button"]') ||
-                          document.querySelector('button[aria-label*="이전"], button[aria-label*="Previous" i]');
+              const selectors = [
+                'ytmusic-player-bar #previous-button', '#previous-button',
+                'ytmusic-player-bar button[aria-label*="이전"], ytmusic-player-bar button[aria-label*="Previous" i]',
+                '#movie_player .ytp-prev-button',
+                'button[data-testid="control-button-skip-back"]',
+                'button[data-testid="previous-button"], button[data-testid="skip-back-button"]',
+                '.web-chrome-playback-lcd button[aria-label="Previous"], button[aria-label="이전 곡"], button[aria-label="Previous"]'
+              ];
+              const visible = el => !!el && !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+              const btn = [...new Set(selectors.flatMap(s => Array.from(document.querySelectorAll(s))))]
+                .find(el => visible(el) && !el.disabled && el.getAttribute('aria-disabled') !== 'true' &&
+                            getComputedStyle(el).pointerEvents !== 'none');
               if (btn) { btn.click(); return true; }
               if (location.hostname.includes('youtube.com') && !location.hostname.includes('music')) {
                 const v = document.querySelector('video');
@@ -1576,7 +1580,11 @@ class Overlay(QWidget):
             title = ms.title;
             byline = ms.artist || ms.album || '';
             if (ms.artwork && ms.artwork.length > 0) {
-              img = ms.artwork[ms.artwork.length - 1].src || '';
+              const artwork = Array.from(ms.artwork).sort((a, b) => {
+                const size = item => parseInt((item.sizes || '').split('x')[0], 10) || 0;
+                return size(a) - size(b);
+              });
+              img = artwork[artwork.length - 1].src || '';
             }
           }
           if (!title && location.hostname.includes('youtube.com') && !location.hostname.includes('music')) {
@@ -1615,6 +1623,24 @@ class Overlay(QWidget):
               byline = appleArtist?.textContent?.trim() || '';
             }
           }
+          if (!img) {
+            const artSelectors = {
+              ytmusic: 'ytmusic-player-bar img.image, ytmusic-player-bar #song-image img, ytmusic-player-bar img',
+              youtube: 'ytd-watch-metadata img[src*="i.ytimg.com"], img[src*="i.ytimg.com/vi/"]',
+              spotify: 'img[data-testid="cover-art-image"], [data-testid="cover-art-image"], [data-testid="cover-art"], [data-testid="now-playing-widget"] img, img[src*="i.scdn.co"]',
+              apple: '[data-testid*="now-playing"] img, .web-chrome-playback-lcd img, .now-playing__artwork img, img[data-testid*="artwork"]'
+            };
+            const art = Array.from(document.querySelectorAll(artSelectors[serviceKey] || ''))
+              .find(el => visible(el) && (el.currentSrc || el.src || getComputedStyle(el).backgroundImage !== 'none'));
+            if (art) {
+              img = art.currentSrc || art.src || '';
+              if (!img) {
+                const background = getComputedStyle(art).backgroundImage;
+                const match = background.match(/url\(["']?(.*?)["']?\)/);
+                if (match) img = match[1];
+              }
+            }
+          }
           if (!title && document.title) {
             title = document.title.replace(/\s*[|\-–]\s*(YouTube Music|YouTube|Spotify|Apple Music).*$/i, '').trim();
           }
@@ -1644,11 +1670,19 @@ class Overlay(QWidget):
 
         svc_name = SERVICES.get(self.browser.service_key, SERVICES["ytmusic"])["name"]
         title = data.get("title") or svc_name
-        artist = data.get("byline") or "브라우저에서 음악을 재생하세요"
+        artist = data.get("byline") or "브라우저 또는 음악 앱에서 재생하세요"
         self.title.setText(title if len(title) <= 28 else title[:27] + "…")
         lines = artist.splitlines()
         first_line = lines[0] if lines else ""
         self.artist.setText(first_line if len(first_line) <= 34 else first_line[:33] + "…")
+        track_key = f"{title}\0{first_line}"
+        image_url = data.get("img") or ""
+        if track_key != self._last_track_key:
+            self._last_track_key = track_key
+            if not image_url.startswith("http"):
+                self._last_img_url = ""
+                self._art_source = None
+                self.art.setPixmap(make_svg_pixmap("music_note", round(30 * self._ui_scale), "#bdb3ff"))
 
         try:
             current = float(data.get("current") or 0)
@@ -1675,7 +1709,6 @@ class Overlay(QWidget):
             self.volume_slider.blockSignals(False)
             self.vol_icon.setPixmap(self.pix_vol_mute if vol == 0 else self.pix_vol_on)
 
-        image_url = data.get("img") or ""
         if image_url.startswith("http") and image_url != self._last_img_url:
             self._last_img_url = image_url
             self.load_artwork(image_url)
@@ -1683,10 +1716,10 @@ class Overlay(QWidget):
     def load_artwork(self, url: str):
         request = QNetworkRequest(QUrl(url))
         reply = self.network.get(request)
-        reply.finished.connect(lambda r=reply: self.artwork_loaded(r))
+        reply.finished.connect(lambda r=reply, image_url=url: self.artwork_loaded(r, image_url))
 
-    def artwork_loaded(self, reply):
-        if reply.error():
+    def artwork_loaded(self, reply, image_url=""):
+        if reply.error() or (image_url and image_url != self._last_img_url):
             reply.deleteLater()
             return
         pix = QPixmap()

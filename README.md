@@ -2,7 +2,7 @@
 
 A Windows music control overlay for YouTube Music, YouTube, Spotify, and Apple Music.
 
-## Version 1.2.4
+## Version 1.2.5
 
 - Fixed the Chrome DevTools WebSocket connection used by playback controls and track metadata; it now uses Python's standard library instead of a missing third-party package.
 - The shared browser bridge supports YouTube Music, YouTube, Spotify, and Apple Music.
@@ -10,6 +10,8 @@ A Windows music control overlay for YouTube Music, YouTube, Spotify, and Apple M
 - Playlist discovery and media-session elapsed-time fallback remain enabled.
 - Connection and sign-in indicators show green for confirmed success and red when unavailable or disconnected; yellow is reserved for an in-progress check.
 - Native player apps receive Windows media-key controls where the app supports them. Track title and duration are currently read from connected browser tabs. Windows reserves native-app session metadata for packaged apps with the `globalMediaControl` capability; this portable EXE does not request that capability.
+- Previous/next track controls use visible, enabled player buttons before falling back to Windows media keys. Alt+N multi-tap recognition allows 800 ms between taps.
+- Album artwork now falls back to visible service-specific cover images when the browser media session does not provide artwork.
 
 ## Download and run
 
@@ -21,8 +23,8 @@ Download `NoAltTap.exe` from the [latest GitHub release](https://github.com/1220
 - Click **로그인** to open that service in the app's controlled Chrome profile. The status changes between checking, logged in, and not logged in based on the service page.
 - Use play/pause, previous/next, seeking, volume, and the playlist drawer from the overlay.
 - The horizontal player bar reads the active browser tab's track title, artist, album art, elapsed time, and total length.
-- Use `−` and `+` to resize the pixel-style overlay. The current percentage is shown and saved.
-- `Alt+N`: once toggles playback, twice skips to the next track, three times goes to the previous track.
+- Drag the size slider to resize the overlay from 85% to 140%. The current percentage is shown and saved.
+- `Alt+N`: once toggles playback, twice within 800 ms skips to the next track, three times goes to the previous track.
 - Only one NoAltTap app instance runs at a time. Chrome requests are serialized so the 0.9-second status polling cannot flood the debugging connection.
 
 ## Browser connection
